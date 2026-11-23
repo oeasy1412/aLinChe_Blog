@@ -56,7 +56,7 @@ draft: false
     - CPU​​根据​​中断号​​查询中断描述符表 (IDT)，找到对应的内核中断处理程序的入口地址。
     - rip 指向内核中断处理程序的地址，rsp 指向内核栈的栈顶。
   - 跳转到内核，内核接管控制权，开始在内核栈上运行。
-- 内核处理完时钟中断的既定任务后，在通过 `iret` 指令返回用户空间之前，会执行信号分发的核心逻辑 （ [Linux do_signal()](https://code.dragonos.org.cn/xref/linux-6.1.9/arch/arm64/kernel/signal.c#1037) ），检查当前进程是否有待处理的信号：
+- 内核处理完时钟中断的既定任务后，在通过 `iret` 指令返回用户空间之前，会执行信号分发的核心逻辑 （ [Linux arch_do_signal_or_restart()] (https://github.com/torvalds/linux/blob/v6.6/arch/x86/kernel/signal.c#L305) ），检查当前进程是否有待处理的信号：
   - 若发现没有未被阻塞的待处理信号，内核将直接使用内核栈上保存的最小上下文返回用户空间，继续执行被中断前的指令。
   - 反之，递送信号到进程：
     - 修改`用户栈`的内容，构建 **`信号帧`** `rt_sigframe` 结构体。从高地址向低地址依次压入：

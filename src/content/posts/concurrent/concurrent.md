@@ -177,7 +177,7 @@ if (!global_var.compare_exchange_strong(expected_val, new_val, std::memory_order
 
 ### RISC-V / ARM: LR/SC 加载保留 (Load-Reserve) 条件存储 (Store-Conditional)
 ```cpp
-// 下面模拟 LR/SC 的语义
+// 下面是 **模拟的** LR/SC 的语义，x86 下目前永远没法实现 LR/SC 的完整语义
 std::atomic<int> global_var(0);
 void LR_SC() {
      // Load-Reserved
@@ -202,7 +202,7 @@ bool compare_exchange_strong(T& expected, const T desired, const std::memory_ord
 ```
 -  compare_exchange_strong 在值相等时是否保证成功，weak可能会伪失败。无论哪种，只要失败就会把expected的值更新为第二次看到的。
     - x86: compare_exchange_weak 和 compare_exchange_strong 生成完全相同的机器码，即 `lock cmpxchg`
-    - RISC-V / ARM: weak 映射为一次 LR/SC 尝试，strong 映射为 LR/SC 循环。 LR 会在硬件上建立一个 reservation，任何可能导致 reservation 丢失的事件都会让 SC 失败，如其他核写了同一缓存行、缓存行被踢出、中断、异常、上下文切换、DMA等等。compare_exchange_weak伪失败指的就是这个expected值没变但 reservation 丢失而返回了false。
+    - RISC-V / ARM: weak 映射为一次 LR/SC 尝试，strong 映射为 LR/SC 循环。 LR 会在硬件上建立一个 reservation，任何被硬件观测到的可能导致 reservation 丢失的事件都会让 SC 失败，如其他核写了同一缓存行（缓存行是现代多核CPU缓存一致性协议的最小管理单位）、缓存行被踢出、DMA访问该缓存行、LR/SC之间执行了一条无关的别的SC、甚至中断、异常、上下文切换等等。compare_exchange_weak伪失败指的就是这个expected值没变但 reservation 丢失而返回了false。
 
 ## 2. lock 锁
 ### 自旋锁 (Spinlock)

@@ -1322,6 +1322,7 @@ https://github.com/Axixi2233/moonlight-android/ # 阿西西安卓端修改版
 
 ## Termux
 ```sh
+# 用 Android 的原生内核跑的一个普通程序应用沙箱，并没有起额外的沙箱
 https://github.com/termux/termux-app/
 https://github.com/termux/termux-api/
 
@@ -1332,6 +1333,8 @@ getprop ro.board.platform # 显示手机芯片平台
 getprop | grep product
 uname -a # Linux localhost 4.9.148 #1 SMP PREEMPT Wed May 10 16:58:39 CST 2023 aarch64 Android
 
+pwd  # /data/data/com.termux/files/home
+
 vim $PREFIX/etc/apt/sources.list # 自带nano
 deb https://mirrors.tuna.tsinghua.edu.cn/termux/apt/termux-main stable main
 # termux-change-repo # 使用Termux提供的交互式工具更换镜像源
@@ -1340,7 +1343,7 @@ deb https://mirrors.tuna.tsinghua.edu.cn/termux/apt/termux-main stable main
 
 pkg update && pkg upgrade
 pkg install vim openssh termux-services -y
-# pkg install git htop zellij clang termux-api (可选)
+# pkg install git htop jq zellij clang termux-api (可选)
 
 whoami
 passwd  # vim ~/.ssh/authorized_keys
@@ -1383,23 +1386,32 @@ Host myHand
 # 可以使用 Shizuku 实现 adb shell 提权
 ## HWJKM-H:/ $ getprop ro.serialno # 可看SN号
 
-termux-setup-storage # 允许访问手机的存储空间
+termux-setup-storage  # 允许访问手机的存储空间
 
-termux-vibrate
+termux-vibrate         # 震动
+termux-torch on  # off # 手电筒
+termux-notification -t "标题" -c "内容" --id mytask --button1 "播报" --button1-action "termux-tts-speak '你好'" --button2 "忽略" --button2-action "termux-notification-remove mytask"
+
+termux-open-url https://blog.alinche666.dpdns.org/archive/ # 打开网址（需要Termux在前台）
+
+termux-tts-speak "你好，电量已满"  # 文字转语音播报 # termux-tts-engines
 
 termux-media-player play "storage/shared/Music/a.mp3"
+termux-media-player stop
 
-termux-camera-info
+termux-camera-info  # 查看摄像头信息
 termux-camera-photo storage/shared/a.jpg
 
-termux-microphone-record -f storage/shared/a.m4a -l 0
+termux-microphone-record -f storage/shared/a.m4a -l 0  # 录音
+
+termux-battery-status
+
+termux-wifi-connectioninfo
 
 ls storage/shared/Android/data/
 am start com.tencent.mobileqq/.activity.SplashActivity
 
-termux-battery-status
-termux-notification
-
+# 下面是 Shizuku 提权 相关操作
 # rish -c htop
 readelf -d /data/data/com.termux/files/usr/bin/htop | grep NEEDED
 
@@ -1791,4 +1803,6 @@ Clash Verge
 qBittorrent
 ## 浏览器
 Edge
+## 键盘虚拟手柄（部分反作弊可能拒绝你）
+KeyboardSplitter
 ```

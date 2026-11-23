@@ -7,11 +7,11 @@ category: OS
 draft: false
 ---
 ### 进程的内存地址空间：隔离的虚拟世界
-首先，核心概念是**进程地址空间 (Process Address Space)**。操作系统为了实现进程间的隔离，会为每个进程分配一个独立的、从0开始的虚拟地址范围(VAS, Virtual Address Space)。 这意味着，进程A的地址`0x66ccff`和进程B的地址`0x66ccff`在物理内存中是完全不同的位置。这种虚拟地址到物理地址的转换由CPU的内存管理单元（MMU）在操作系统的页表（Page Table）辅助下完成。
+首先，核心概念是**进程地址空间 (Process Address Space)**。操作系统为了实现进程间的隔离，会为每个进程分配一个独立的、从0开始的虚拟地址范围(VAS, Virtual Address Space)。 这意味着，进程A的地址`0x66ccff`和进程B的地址`0x66ccff`在物理内存中是完全不同的位置。这种虚拟地址到物理地址的转换由CPU的内存管理单元（`MMU`）在操作系统的页表（`Page Table`）辅助下完成。
 
-一个典型的Linux进程地址空间从低地址到高地址通常包含以下部分：
+一个典型的 Linux 进程地址空间 从低地址到高地址 通常包含以下部分：
 *   **代码段 (.text)**: (r-x)存放可执行文件的二进制代码。
-*   **数据段 (.data, .rodata, .bss)**: (r--)存放已初始化、只读数据、未初始化的全局变量和静态变量。
+*   **数据段 (.rodata, .data, .bss)**: 存放只读数据(r--)、已初始化(rw-)、未初始化(rw-)的全局变量和静态变量。
 *   **堆 (Heap)**: 动态内存分配区域，通过`malloc`、`new`等函数申请的内存位于此处，libc 通过 `brk` 或 `mmap` 系统调用在此区域分配内存，堆地址从低向高增长。
 *   **内存映射区 (Memory Mapping Segment)**: 通过 `mmap` 系统调用映射文件或分配匿名内存的区域。动态链接库（共享库）也加载在此处。
 *   **栈 (Stack)**: 用于维护函数调用帧，存放函数参数、局部变量和返回地址，栈地址从高向低增长。
@@ -23,15 +23,18 @@ draft: false
 *   **pmap (Process Memory Map)**: `pmap` 命令是一个用户态工具，它通过解析`/proc/[pid]/maps`文件，以更友好的方式展示进程的内存映射。 使用`-x`选项可以显示更详细的信息。 `pidof game`命令可以获取名为"game"的进程ID，然后通过`pmap -x $(pidof game)`就能清晰地看到该游戏进程的完整内存布局，如RSS（Resident Set Size，实际占用的物理内存大小）。
 *   **GDB 的 `info inferiors`**: 在GDB调试器中，"inferior"指的是被调试的进程。 `info inferiors`命令会列出GDB当前正在管理的所有inferior（进程）的信息，包括它们的进程ID。 这在调试多进程程序（如使用`fork`创建子进程）时尤其有用。
 ```sh
+## 关闭 PIE（Position Independent Executable，位置无关可执行文件）和
+##  ASLR（Address Space Layout Randomization，地址空间布局随机化）：
+# g++ -fno-pie -no-pie -static -g a.cpp && setarch $(uname -m) -R ./a.out
 pmap -x 102204  # pmap 的本质是 访问 `/proc/` 实现的
 102204:   /home/ubun/a.out (static)
 Address           Kbytes     RSS   Dirty Mode  Mapping
-0000000000400000       4       4       0 r---- a.out # ELF 文件头及只读数据
-0000000000401000    1492    1148       8 r-x-- a.out # 代码段
-0000000000576000     344     168       0 r---- a.out # .rodata只读数据段
+0000000000400000       4       4       0 r---- a.out # ELF 文件头元数据
+0000000000401000    1492    1148       8 r-x-- a.out # .text 代码段
+0000000000576000     344     168       0 r---- a.out # .rodata 只读数据段
 00000000005cc000      44      44       8 r---- a.out
-00000000005d7000      12      12      12 rw--- a.out # .data可读写数据段
-00000000005da000    4128      24      24 rw---   [ anon ] # .bss
+00000000005d7000      12      12      12 rw--- a.out # .data 可读写数据段
+00000000005da000    4128      24      24 rw---   [ anon ] # .bss 
 00000000009e2000     136      12      12 rw---   [ anon ] # [heap]
 00007ffff7ff9000      16       0       0 r----   [ anon ] # [vvar]
 00007ffff7ffd000       8       8       0 r-x--   [ anon ] # [vdso]
@@ -49,7 +52,7 @@ total kB            6316    1432      76
 
 vDSO的解决方案是：内核在每个进程启动时，主动将一小块包含这些系统调用实现代码的内存页映射到该进程的只读地址空间中。 当进程调用这些函数时，libc会检查是否存在vDSO，如果存在，就直接在用户态调用vDSO中的函数，像调用一个普通的共享库函数一样，**完全避免了陷入内核的上下文切换**，从而大大提升了性能。
 
-在pmap的输出中，名为[vdso]的内存段就是这个由内核提供的、用于加速系统调用的“虚拟”共享库。
+在 pmap 的输出中，名为[vdso]的内存段就是这个由内核提供的、用于加速系统调用的“虚拟”共享库。
 ```cpp
 #include <stdio.h>
 #include <sys/time.h>
@@ -216,7 +219,7 @@ void DSU(void* old, void* new) {
     memcpy(old + 0, "\x48\xb8", 2);
     memcpy(old + 2, &new, 8);
     memcpy(old + 10, "\xff\xe0", 2);
-    mprotect(pg_boundary, 2 * pg_size, flags & ~PROT_WRITE);
+    mprotect(pg_boundary, 2 * pg_size, PROT_READ | PROT_EXEC);
 
     printf("Done\n");
     fflush(stdout);
@@ -229,4 +232,28 @@ int main() {
 }
 // 因为一个函数体有可能跨越两个内存页的边界。为了确保整个12字节的补丁都能被完整写入，需要修改2*pg_size的内存页
 // 在更复杂的场景下，可能需要额外的指令（如 mfence）或缓存刷新操作来确保CPU能看到修改后的代码。
+```
+
+### P.S. brk 
+每个进程的任务描述符中，通过 mm_struct 管理用户态地址空间，有两个关键字段：
+- start_brk：堆区间低地址端，传统布局中紧接 .bss 段末尾，进程加载时由内核确定，运行期间永不改变
+- brk：堆区间高地址端（即 program break），随 brk 调用（内存申请/释放）动态移动，标记当前堆的“顶部”
+- 内核加载 ELF 时，在确定 .bss 结尾处后，把 mm_struct->start_brk 和 mm_struct->brk 都设在这个地址（此时进程堆大小为 0）
+```c
+int brk(void* addr);            // 真正的系统调用 sys_brk，把 program break 设置到绝对地址addr
+void *sbrk(intptr_t increment); // glibc 封装的库函数，把 program break 移动 increment 字节，返回旧值
+```
+调用 brk 扩展堆时，内核做的事情是：
+1. 权限检查后，修改 mm_struct->brk 字段（地址值 +N）
+2. 修改/创建 VMA，不会立即分配物理内存，会按需分页
+
+```txt
+创建阶段：
+    mmap / brk → 内核创建/修改 VMA（定义权限）→ 按需分页（页表：不分配，PTE 全为 0；物理页：不分配）
+首次访问：
+    CPU 访存 → MMU 查 PTE → P=0 → #PF → 内核查 VMA → 分配物理页 → 填充 PTE → PTE 变为有效（P=1, 权限从 VMA 拷贝） → 刷新 TLB 
+运行阶段：
+    CPU 访存 → MMU 查 TLB/页表PTE → P=1 且权限匹配 → 直接访问
+销毁阶段：
+    进程退出 / brk回收 / munmap → VMA 拆除 → PTE 逐条清 0 → 物理页释放回 buddy → 页表页本身释放
 ```
