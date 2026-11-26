@@ -1,3 +1,8 @@
+/* main.css must be inlined into this pass: @apply resolves custom @layer
+   classes from the same stylesheet only, independent of build order
+   (see fuwari#528 and local://tailwind-race-analysis.md) */
+@import "./main.css";
+
 .custom-md {
     h1 {
         @apply text-3xl;

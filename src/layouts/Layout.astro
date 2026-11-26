@@ -20,6 +20,19 @@ import type { Favicon } from "../types/config";
 import { pathsEqual, url } from "../utils/url-utils";
 import "katex/dist/katex.css";
 
+// Theme styles. These files are not imported anywhere else, so they must be
+// statically imported here to enter the build (ImageWrapper's glob only
+// covers images now). markdown.css inlines main.css via @import, which makes
+// its `@apply` self-contained regardless of module processing order
+// (see fuwari#528 and local://tailwind-race-analysis.md).
+import "../styles/variables.styl";
+import "../styles/markdown.css";
+import "../styles/markdown-extend.styl";
+import "../styles/scrollbar.css";
+import "../styles/transition.css";
+import "../styles/expressive-code.css";
+import "../styles/photoswipe.css";
+
 interface Props {
 	title?: string;
 	banner?: string;
